@@ -145,7 +145,7 @@ svg text{fill:var(--muted);font-size:12px}
       <label>Potencia al llegar a 100 % (%)<input class="adv" id="tail" inputmode="decimal" value="35"><small>% de la potencia máxima</small></label>
       <label>Eficiencia cargador eBike (%)<input class="adv" id="effChg" inputmode="decimal" value="88"><small>Estimada</small></label>
       <label>Eficiencia batería eBike (%)<input class="adv" id="effBat" inputmode="decimal" value="95"><small>Estimada</small></label>
-      <label>Eficiencia inversor Bluetti (%)<input class="adv" id="effInv" inputmode="decimal" value="85"><small>Manual AC180</small></label>
+      <label>Eficiencia real de descarga Bluetti (%)<input class="adv" id="effBlu" inputmode="decimal" value="68.9"><small>Medida: eBike 20→80 %, Bluetti 100→33 %</small></label>
       <label>Autoconsumo Bluetti (W)<input class="adv" id="idle" inputmode="decimal" value="15"><small>Manual AC180</small></label>
     </div>
     <button type="button" class="link" id="reset">Restaurar valores originales</button>
@@ -215,7 +215,7 @@ function simulate(p){
     const stepW = pStore * taper(bike, p.knee, p.tail);
     const pBatt = stepW / p.effBat;       // entrada a la batería
     const pAc = pBatt / p.effChg;         // salida CA de la Bluetti
-    const pDc = pAc / p.effInv + p.idle;  // consumo real de la Bluetti
+    const pDc = pAc / p.effBlu + p.idle;  // consumo real de la Bluetti
     let h = dt, why = null;
     const toGoal = (p.bikeGoal - bike) / 100 * p.bikeWh / stepW;
     const toFloor = Math.max(0, blu - p.floor) / 100 * usable / pDc;
@@ -235,7 +235,7 @@ function simulate(p){
 
 /* ---------- pestaña eBike ---------- */
 const MIN_BLU = 10; // la Bluetti nunca termina bajo este %
-const ADV = ['bikeWh','bluWh','amps','volts','knee','tail','effChg','effBat','effInv','idle'];
+const ADV = ['bikeWh','bluWh','amps','volts','knee','tail','effChg','effBat','effBlu','idle'];
 
 function calcBike(){
   const errors = [], p = {};
@@ -248,7 +248,7 @@ function calcBike(){
   }
   for (const id of ADV){
     const v = num($(id).value);
-    const isPct = ['knee','tail','effChg','effBat','effInv'].includes(id);
+    const isPct = ['knee','tail','effChg','effBat','effBlu'].includes(id);
     const ok = isPct ? v > 0 && v <= 100 : id === 'idle' ? v >= 0 : v > 0;
     if (!mark(id, ok)) errors.push('Revisa los supuestos del cálculo.');
     p[id] = isPct ? v / 100 : v;
@@ -295,8 +295,8 @@ function calcBike(){
     ['Energía guardada en la batería eBike', r.stored],
     ['Pérdida en la batería eBike', r.stored / p.effBat - r.stored],
     ['Pérdida en el cargador (CA → CC)', r.wall - r.stored / p.effBat],
-    ['Pérdida en el inversor Bluetti', r.wall / p.effInv - r.wall],
-    ['Autoconsumo de la Bluetti', r.dc - r.wall / p.effInv],
+    ['Pérdida al descargar la Bluetti (calibrada)', r.wall / p.effBlu - r.wall],
+    ['Autoconsumo de la Bluetti', r.dc - r.wall / p.effBlu],
     ['Total consumido desde la Bluetti', r.dc],
   ];
   $('lossTable').innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${wh(b)}</td></tr>`).join('') +
