@@ -81,10 +81,11 @@ svg text{fill:var(--muted);font-size:12px}
     <h2>Datos de la carga</h2>
     <div class="grid">
       <label>Carga actual eBike (%)<input id="bikeNow" inputmode="decimal" value="20.00"></label>
-      <label>Carga deseada eBike (%)<input id="bikeGoal" inputmode="decimal" value="80.00"></label>
+      <label>Carga deseada eBike (%)<input id="bikeGoal" inputmode="decimal" value="80.00">
+        <small id="goalNote"></small></label>
       <label>Carga inicial Bluetti (%)<input id="bluStart" inputmode="decimal" value="100.00"></label>
       <label>Carga final Bluetti (%)<input id="bluEnd" inputmode="decimal" placeholder="automática">
-        <small>Vacío: se calcula. Con valor: reserva mínima a respetar.</small></label>
+        <small>Vacío: se calcula. Con valor: reserva mínima a respetar (nunca menos de 10 %).</small></label>
       <label>Hora de inicio (HH:MM)<input id="tStart" inputmode="numeric" placeholder="HH:MM" maxlength="5">
         <small><button type="button" class="link" id="now">Usar hora actual</button></small></label>
       <label>Hora de término (HH:MM)<input id="tEnd" inputmode="numeric" placeholder="automática" maxlength="5">
@@ -234,10 +235,12 @@ function simulate(p){
 }
 
 /* ---------- pestaña eBike ---------- */
+const MIN_BLU = 10; // la Bluetti nunca termina bajo este %
 const ADV = ['bikeWh','bluWh','amps','volts','knee','tail','effChg','effBat','effInv','idle','dod'];
 
 function calcBike(){
   const errors = [], p = {};
+  $('goalNote').textContent = '';
   for (const id of ['bikeNow','bikeGoal','bluStart','bluEnd']){
     const raw = $(id).value.trim(), v = num(raw);
     const ok = (id === 'bluEnd' && raw === '') || (v >= 0 && v <= 100);
@@ -257,8 +260,8 @@ function calcBike(){
   if (!mark('tStart', !isNaN(start))) errors.push('Ingresa la hora de inicio como HH:MM (24 h).');
   if (!mark('tEnd', end === null || !isNaN(end))) errors.push('Ingresa la hora de término como HH:MM (24 h).');
   if (!errors.length && p.bikeGoal <= p.bikeNow){ mark('bikeGoal', false); errors.push('La carga deseada debe ser mayor que la actual.'); }
-  p.floor = isNaN(p.bluEnd) ? 0 : p.bluEnd;
-  if (!errors.length && p.floor >= p.bluStart){ mark(isNaN(p.bluEnd) ? 'bluStart' : 'bluEnd', false); errors.push('La Bluetti no tiene carga disponible sobre la reserva indicada.'); }
+  p.floor = Math.max(MIN_BLU, p.bluEnd || 0);
+  if (!errors.length && p.floor >= p.bluStart){ mark(p.bluEnd > MIN_BLU ? 'bluEnd' : 'bluStart', false); errors.push(`La Bluetti no tiene carga disponible sobre la reserva de ${pct(p.floor)}.`); }
 
   if (errors.length){ message('bikeMsg', [...new Set(errors)]); $('bikeOut').hidden = true; return; }
   $('bikeOut').hidden = false;
@@ -268,7 +271,11 @@ function calcBike(){
   const mins = Math.round(r.t * 60);
 
   const notes = [];
-  if (r.stop === 'bluetti') notes.push(`La Bluetti llega a ${pct(p.floor)} antes de completar la carga: la eBike quedará en ${pct(r.bike)}.`);
+  if (p.bluEnd < MIN_BLU) notes.push(`La reserva mínima de la Bluetti es ${pct(MIN_BLU)}: se usó ese valor.`);
+  if (r.stop === 'bluetti'){
+    notes.push(`Carga deseada ajustada de ${pct(p.bikeGoal)} a ${pct(r.bike)} para que la Bluetti no baje de ${pct(p.floor)}.`);
+    $('goalNote').textContent = `Ajustada a ${pct(r.bike)}`;
+  }
   if (r.stop === 'time') notes.push(`A las ${clock(end)} la eBike alcanzará ${pct(r.bike)}, no el ${pct(p.bikeGoal)} deseado.`);
   if (r.stop === 'goal' && end !== null) notes.push(`La eBike llega a la meta a las ${clock(start + mins)}, antes de tu hora límite (${clock(end)}).`);
   message('bikeMsg', notes);
