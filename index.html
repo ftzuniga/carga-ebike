@@ -147,7 +147,6 @@ svg text{fill:var(--muted);font-size:12px}
       <label>Eficiencia batería eBike (%)<input class="adv" id="effBat" inputmode="decimal" value="95"><small>Estimada</small></label>
       <label>Eficiencia inversor Bluetti (%)<input class="adv" id="effInv" inputmode="decimal" value="85"><small>Manual AC180</small></label>
       <label>Autoconsumo Bluetti (W)<input class="adv" id="idle" inputmode="decimal" value="15"><small>Manual AC180</small></label>
-      <label>Capacidad útil Bluetti (%)<input class="adv" id="dod" inputmode="decimal" value="90"><small>Descarga útil (DoD), manual AC180</small></label>
     </div>
     <button type="button" class="link" id="reset">Restaurar valores originales</button>
   </details>
@@ -208,7 +207,7 @@ const taper = (soc, knee, tail) => soc <= knee ? 1 : 1 - (1 - tail) * (soc - kne
 function simulate(p){
   const dt = 1 / 120; // horas (30 s)
   const pStore = p.volts * p.amps * p.effBat;   // W que quedan almacenados en la eBike
-  const usable = p.bluWh * p.dod;               // Wh que entrega la Bluetti de 100 % a 0 %
+  const usable = p.bluWh;                       // Wh de 100 % a 0 %; el margen lo da la reserva de 10 %
   let bike = p.bikeNow, blu = p.bluStart, t = 0, stored = 0, wall = 0, dc = 0;
   const pts = [{t:0, bike, blu}];
   let stop = 'goal';
@@ -236,7 +235,7 @@ function simulate(p){
 
 /* ---------- pestaña eBike ---------- */
 const MIN_BLU = 10; // la Bluetti nunca termina bajo este %
-const ADV = ['bikeWh','bluWh','amps','volts','knee','tail','effChg','effBat','effInv','idle','dod'];
+const ADV = ['bikeWh','bluWh','amps','volts','knee','tail','effChg','effBat','effInv','idle'];
 
 function calcBike(){
   const errors = [], p = {};
@@ -249,7 +248,7 @@ function calcBike(){
   }
   for (const id of ADV){
     const v = num($(id).value);
-    const isPct = ['knee','tail','effChg','effBat','effInv','dod'].includes(id);
+    const isPct = ['knee','tail','effChg','effBat','effInv'].includes(id);
     const ok = isPct ? v > 0 && v <= 100 : id === 'idle' ? v >= 0 : v > 0;
     if (!mark(id, ok)) errors.push('Revisa los supuestos del cálculo.');
     p[id] = isPct ? v / 100 : v;
