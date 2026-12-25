@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-title" content="Carga eBike">
+<meta name="robots" content="noindex">
+<title>Calculadora de carga · Turbo Levo + AC180</title>
+<style>
+:root{
+  color-scheme:light;
+  --plane:#f4f4f2; --surface:#ffffff; --text:#191919; --muted:#666666; --line:#dcdcd8;
+  --bike:#257de0; --blu:#f47230; --warn:#a35a00; --warnbg:#fff3de;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --plane:#101010; --surface:#191919; --text:#efefef; --muted:#9c9c9c; --line:#333333;
+    --bike:#338ced; --blu:#e76624; --warn:#ffc46b; --warnbg:#33260f;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 14px 48px}
+h1{font-size:21px;margin:0 0 2px}
+h2{font-size:15px;margin:0 0 12px}
+.sub{color:var(--muted);margin:0 0 16px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1;padding:11px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-weight:600;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--text);border-color:var(--text)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-size:13px;color:var(--muted)}
+input{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;font-size:19px;font-variant-numeric:tabular-nums;text-align:right;color:var(--text);background:var(--plane);border:1px solid var(--line);border-radius:8px}
+input:focus{outline:2px solid var(--bike);outline-offset:0}
+input.bad{border-color:#ec4647;outline-color:#ec4647}
+small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.gauges{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}
+.batt{position:relative;width:104px;height:170px;margin:8px auto;border:3px solid var(--muted);border-radius:14px;padding:4px}
+.batt::before{content:"";position:absolute;top:-11px;left:32px;width:34px;height:8px;background:var(--muted);border-radius:4px 4px 0 0}
+.well{position:relative;height:100%;border-radius:7px;overflow:hidden;background:var(--plane)}
+.fill,.delta{position:absolute;left:0;right:0;transition:height .35s,bottom .35s}
+.fill{bottom:0}
+.delta{opacity:.38}
+.bike .fill,.bike .delta{background:var(--bike)}
+.blu .fill,.blu .delta{background:var(--blu)}
+.big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}
+.tiles b{display:block;font-size:30px;font-variant-numeric:tabular-nums}
+.tiles span{font-size:12px;color:var(--muted)}
+.msg{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 12px;margin:0 0 14px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+summary{cursor:pointer;font-weight:600}
+details>*:not(summary){margin-top:12px}
+.legend{font-size:13px;color:var(--muted);display:flex;gap:16px;margin-bottom:6px}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}
+svg text{fill:var(--muted);font-size:12px}
+#tip{font-size:13px;color:var(--muted);min-height:20px;text-align:center}
+.link{background:none;border:0;color:var(--bike);font:inherit;cursor:pointer;padding:0;text-decoration:underline}
+[hidden]{display:none!important}
+@media (max-width:480px){.tiles b{font-size:23px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Calculadora de carga</h1>
+<p class="sub">Specialized Turbo Levo Expert Gen3 (700 Wh) · Bluetti AC180 (1.152 Wh)</p>
+
+<div class="tabs" role="tablist">
+  <button role="tab" id="tab-bike" aria-selected="true">eBike</button>
+  <button role="tab" id="tab-blu" aria-selected="false">Bluetti AC180</button>
+</div>
+
+<!-- ───────── PESTAÑA eBIKE ───────── -->
+<section id="panel-bike">
+  <div class="card">
+    <h2>Datos de la carga</h2>
+    <div class="grid">
+      <label>Carga actual eBike (%)<input id="bikeNow" inputmode="decimal" value="20.00"></label>
+      <label>Carga deseada eBike (%)<input id="bikeGoal" inputmode="decimal" value="80.00"></label>
+      <label>Carga inicial Bluetti (%)<input id="bluStart" inputmode="decimal" value="100.00"></label>
+      <label>Carga final Bluetti (%)<input id="bluEnd" inputmode="decimal" placeholder="automática">
+        <small>Vacío: se calcula. Con valor: reserva mínima a respetar.</small></label>
+      <label>Hora de inicio (HH:MM)<input id="tStart" inputmode="numeric" placeholder="HH:MM" maxlength="5">
+        <small><button type="button" class="link" id="now">Usar hora actual</button></small></label>
+      <label>Hora de término (HH:MM)<input id="tEnd" inputmode="numeric" placeholder="automática" maxlength="5">
+        <small>Vacío: se calcula. Con valor: hora límite para desconectar.</small></label>
+    </div>
+  </div>
+
+  <div id="bikeMsg" aria-live="polite"></div>
+
+  <div id="bikeOut">
+    <div class="card tiles" aria-live="polite">
+      <div><span>Tiempo de carga</span><b id="oDur">–</b><span>HH:MM</span></div>
+      <div><span>Hora de inicio</span><b id="oStart">–</b><span>&nbsp;</span></div>
+      <div><span>Hora de término</span><b id="oEnd">–</b><span id="oDay">&nbsp;</span></div>
+    </div>
+
+    <div class="card gauges">
+      <div class="bike">
+        <div><i class="key" style="background:var(--bike)"></i>Turbo Levo</div>
+        <div class="batt"><div class="well"><div class="fill" id="gBikeFill"></div><div class="delta" id="gBikeDelta"></div></div></div>
+        <div class="big" id="gBikeEnd">–</div><small id="gBikeSub"></small>
+      </div>
+      <div class="blu">
+        <div><i class="key" style="background:var(--blu)"></i>Bluetti AC180</div>
+        <div class="batt"><div class="well"><div class="fill" id="gBluFill"></div><div class="delta" id="gBluDelta"></div></div></div>
+        <div class="big" id="gBluEnd">–</div><small id="gBluSub"></small>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Evolución de la carga (%)</h2>
+      <div class="legend">
+        <span><i class="key" style="background:var(--bike)"></i>Turbo Levo</span>
+        <span><i class="key" style="background:var(--blu)"></i>Bluetti AC180</span>
+      </div>
+      <svg id="chart" viewBox="0 0 700 270" role="img" aria-label="Porcentaje de ambas baterías en el tiempo"></svg>
+      <div id="tip"></div>
+      <details><summary>Ver como tabla</summary>
+        <table><thead><tr><th>Hora</th><th>eBike</th><th>Bluetti</th></tr></thead><tbody id="timeTable"></tbody></table>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>Energía y pérdidas estimadas</h2>
+      <table><tbody id="lossTable"></tbody></table>
+    </div>
+  </div>
+
+  <details class="card">
+    <summary>Supuestos del cálculo (editables para calibrar)</summary>
+    <div class="grid">
+      <label>Capacidad batería eBike (Wh)<input class="adv" id="bikeWh" inputmode="decimal" value="700"></label>
+      <label>Capacidad Bluetti (Wh)<input class="adv" id="bluWh" inputmode="decimal" value="1152"></label>
+      <label>Corriente del cargador (A)<input class="adv" id="amps" inputmode="decimal" value="4"><small>Cargador Specialized 42 V / 4 A</small></label>
+      <label>Voltaje medio de carga (V)<input class="adv" id="volts" inputmode="decimal" value="39"><small>El voltaje sube hasta 42 V</small></label>
+      <label>Inicio de carga lenta (%)<input class="adv" id="knee" inputmode="decimal" value="85"><small>Desde aquí la potencia baja</small></label>
+      <label>Potencia al llegar a 100 % (%)<input class="adv" id="tail" inputmode="decimal" value="35"><small>% de la potencia máxima</small></label>
+      <label>Eficiencia cargador eBike (%)<input class="adv" id="effChg" inputmode="decimal" value="88"><small>Estimada</small></label>
+      <label>Eficiencia batería eBike (%)<input class="adv" id="effBat" inputmode="decimal" value="95"><small>Estimada</small></label>
+      <label>Eficiencia inversor Bluetti (%)<input class="adv" id="effInv" inputmode="decimal" value="85"><small>Manual AC180</small></label>
+      <label>Autoconsumo Bluetti (W)<input class="adv" id="idle" inputmode="decimal" value="15"><small>Manual AC180</small></label>
+      <label>Capacidad útil Bluetti (%)<input class="adv" id="dod" inputmode="decimal" value="90"><small>Descarga útil (DoD), manual AC180</small></label>
+    </div>
+    <button type="button" class="link" id="reset">Restaurar valores originales</button>
+  </details>
+</section>
+
+<!-- ───────── PESTAÑA BLUETTI ───────── -->
+<section id="panel-blu" hidden>
+  <div class="card">
+    <h2>Carga de la Bluetti desde la pared</h2>
+    <div class="grid">
+      <label>Carga inicial (%)<input id="acStart" inputmode="decimal" value="20.00"></label>
+      <label>Carga final (%)<input id="acEnd" inputmode="decimal" value="100.00"></label>
+      <label>Hora de inicio (HH:MM)<input id="acTStart" inputmode="numeric" placeholder="HH:MM" maxlength="5">
+        <small><button type="button" class="link" id="acNow">Usar hora actual</button></small></label>
+    </div>
+  </div>
+  <div id="acMsg" aria-live="polite"></div>
+  <div class="card" style="text-align:center" aria-live="polite">
+    <div class="sub" style="margin:0">Tiempo estimado de carga (HH:MM)</div>
+    <div class="big" id="acTime" style="font-size:44px">–</div>
+    <div class="sub" style="margin:8px 0 0">Hora de término</div>
+    <div class="big" id="acTEnd">–</div>
+    <small id="acDay"></small>
+    <div class="blu"><div class="batt"><div class="well"><div class="fill" id="acFill"></div><div class="delta" id="acDelta"></div></div></div></div>
+    <small>Estimado en modo de carga rápida CA (predeterminado, hasta 1.440 W, 10–30 °C).<br>
+    En modo estándar o silencioso tardará más.</small>
+  </div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ---------- utilidades ---------- */
+const num = s => { s = String(s).trim().replace(',', '.'); return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; };
+const pct = v => v.toFixed(2).replace('.', ',') + ' %';
+const wh = v => Math.round(v).toLocaleString('es-CL') + ' Wh';
+const hhmm = min => String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+const clock = min => hhmm(((min % 1440) + 1440) % 1440);
+function parseClock(s){
+  const m = /^(\d{1,2}):?(\d{2})$/.exec(s.trim());
+  return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : NaN;
+}
+function mark(id, ok){ $(id).classList.toggle('bad', !ok); return ok; }
+function gauge(prefix, from, to){
+  const lo = Math.min(from, to), hi = Math.max(from, to);
+  $(prefix + 'Fill').style.height = lo + '%';
+  $(prefix + 'Delta').style.bottom = lo + '%';
+  $(prefix + 'Delta').style.height = (hi - lo) + '%';
+}
+const message = (id, list) => $(id).innerHTML = list.map(t => `<p class="msg">⚠️ ${t}</p>`).join('');
+
+/* ---------- modelo ----------
+   Carga Li-ion: potencia constante hasta "knee" y luego baja linealmente
+   hasta "tail" veces la potencia máxima al llegar a 100 %. */
+const taper = (soc, knee, tail) => soc <= knee ? 1 : 1 - (1 - tail) * (soc - knee) / (100 - knee);
+
+function simulate(p){
+  const dt = 1 / 120; // horas (30 s)
+  const pStore = p.volts * p.amps * p.effBat;   // W que quedan almacenados en la eBike
+  const usable = p.bluWh * p.dod;               // Wh que entrega la Bluetti de 100 % a 0 %
+  let bike = p.bikeNow, blu = p.bluStart, t = 0, stored = 0, wall = 0, dc = 0;
+  const pts = [{t:0, bike, blu}];
+  let stop = 'goal';
+  while (bike < p.bikeGoal - 1e-9){
+    const stepW = pStore * taper(bike, p.knee, p.tail);
+    const pBatt = stepW / p.effBat;       // entrada a la batería
+    const pAc = pBatt / p.effChg;         // salida CA de la Bluetti
+    const pDc = pAc / p.effInv + p.idle;  // consumo real de la Bluetti
+    let h = dt, why = null;
+    const toGoal = (p.bikeGoal - bike) / 100 * p.bikeWh / stepW;
+    const toFloor = Math.max(0, blu - p.floor) / 100 * usable / pDc;
+    const toLimit = p.maxH - t;
+    if (toGoal <= h){ h = toGoal; why = 'goal'; }
+    if (toFloor < h){ h = toFloor; why = 'bluetti'; }
+    if (toLimit < h){ h = Math.max(0, toLimit); why = 'time'; }
+    t += h;
+    bike += stepW * h / p.bikeWh * 100;
+    blu -= pDc * h / usable * 100;
+    stored += stepW * h; wall += pAc * h; dc += pDc * h;
+    pts.push({t, bike, blu});
+    if (why){ stop = why; break; }
+  }
+  return {pts, t, bike, blu, stored, wall, dc, stop};
+}
+
+/* ---------- pestaña eBike ---------- */
+const ADV = ['bikeWh','bluWh','amps','volts','knee','tail','effChg','effBat','effInv','idle','dod'];
+
+function calcBike(){
+  const errors = [], p = {};
+  for (const id of ['bikeNow','bikeGoal','bluStart','bluEnd']){
+    const raw = $(id).value.trim(), v = num(raw);
+    const ok = (id === 'bluEnd' && raw === '') || (v >= 0 && v <= 100);
+    if (!mark(id, ok)) errors.push('Los porcentajes deben estar entre 0 y 100.');
+    p[id] = v;
+  }
+  for (const id of ADV){
+    const v = num($(id).value);
+    const isPct = ['knee','tail','effChg','effBat','effInv','dod'].includes(id);
+    const ok = isPct ? v > 0 && v <= 100 : id === 'idle' ? v >= 0 : v > 0;
+    if (!mark(id, ok)) errors.push('Revisa los supuestos del cálculo.');
+    p[id] = isPct ? v / 100 : v;
+  }
+  p.knee *= 100;
+  const rawS = $('tStart').value.trim(), rawE = $('tEnd').value.trim();
+  const start = parseClock(rawS), end = rawE ? parseClock(rawE) : null;
+  if (!mark('tStart', !isNaN(start))) errors.push('Ingresa la hora de inicio como HH:MM (24 h).');
+  if (!mark('tEnd', end === null || !isNaN(end))) errors.push('Ingresa la hora de término como HH:MM (24 h).');
+  if (!errors.length && p.bikeGoal <= p.bikeNow){ mark('bikeGoal', false); errors.push('La carga deseada debe ser mayor que la actual.'); }
+  p.floor = isNaN(p.bluEnd) ? 0 : p.bluEnd;
+  if (!errors.length && p.floor >= p.bluStart){ mark(isNaN(p.bluEnd) ? 'bluStart' : 'bluEnd', false); errors.push('La Bluetti no tiene carga disponible sobre la reserva indicada.'); }
+
+  if (errors.length){ message('bikeMsg', [...new Set(errors)]); $('bikeOut').hidden = true; return; }
+  $('bikeOut').hidden = false;
+
+  p.maxH = end === null ? Infinity : ((end - start + 1440) % 1440) / 60;
+  const r = simulate(p);
+  const mins = Math.round(r.t * 60);
+
+  const notes = [];
+  if (r.stop === 'bluetti') notes.push(`La Bluetti llega a ${pct(p.floor)} antes de completar la carga: la eBike quedará en ${pct(r.bike)}.`);
+  if (r.stop === 'time') notes.push(`A las ${clock(end)} la eBike alcanzará ${pct(r.bike)}, no el ${pct(p.bikeGoal)} deseado.`);
+  if (r.stop === 'goal' && end !== null) notes.push(`La eBike llega a la meta a las ${clock(start + mins)}, antes de tu hora límite (${clock(end)}).`);
+  message('bikeMsg', notes);
+
+  $('oDur').textContent = hhmm(mins);
+  $('oStart').textContent = clock(start);
+  $('oEnd').textContent = clock(start + mins);
+  $('oDay').innerHTML = start + mins >= 1440 ? 'día siguiente' : '&nbsp;';
+
+  gauge('gBike', p.bikeNow, r.bike);
+  gauge('gBlu', p.bluStart, r.blu);
+  $('gBikeEnd').textContent = pct(r.bike);
+  $('gBluEnd').textContent = pct(r.blu);
+  $('gBikeSub').textContent = `desde ${pct(p.bikeNow)} (+${pct(r.bike - p.bikeNow)})`;
+  $('gBluSub').textContent = `desde ${pct(p.bluStart)} (−${pct(p.bluStart - r.blu)})`;
+
+  const rows = [
+    ['Energía guardada en la batería eBike', r.stored],
+    ['Pérdida en la batería eBike', r.stored / p.effBat - r.stored],
+    ['Pérdida en el cargador (CA → CC)', r.wall - r.stored / p.effBat],
+    ['Pérdida en el inversor Bluetti', r.wall / p.effInv - r.wall],
+    ['Autoconsumo de la Bluetti', r.dc - r.wall / p.effInv],
+    ['Total consumido desde la Bluetti', r.dc],
+  ];
+  $('lossTable').innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${wh(b)}</td></tr>`).join('') +
+    `<tr><td><b>Eficiencia global</b></td><td><b>${r.dc ? Math.round(r.stored / r.dc * 100) : 0} %</b></td></tr>`;
+
+  drawChart(r.pts, start);
+}
+
+/* ---------- gráfico ---------- */
+function drawChart(pts, start){
+  const L = 40, R = 686, T = 10, B = 240, total = pts[pts.length - 1].t || 1;
+  const x = t => L + t / total * (R - L), y = v => B - v / 100 * (B - T);
+  const path = k => pts.map((q, i) => (i ? 'L' : 'M') + x(q.t).toFixed(1) + ' ' + y(q[k]).toFixed(1)).join('');
+  let s = '';
+  for (let v = 0; v <= 100; v += 25)
+    s += `<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  for (let i = 0; i <= 4; i++){
+    const t = total * i / 4;
+    s += `<text x="${x(t)}" y="260" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}">${clock(start + Math.round(t * 60))}</text>`;
+  }
+  for (const [k, c] of [['bike','var(--bike)'], ['blu','var(--blu)']])
+    s += `<path d="${path(k)}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  s += `<g id="cross" visibility="hidden"><line y1="${T}" y2="${B}" stroke="var(--muted)"/>
+    <circle r="5" fill="var(--bike)" stroke="var(--surface)" stroke-width="2"/>
+    <circle r="5" fill="var(--blu)" stroke="var(--surface)" stroke-width="2"/></g>`;
+  const svg = $('chart');
+  svg.innerHTML = s;
+  $('tip').textContent = 'Toca o pasa el cursor por el gráfico para ver cada momento.';
+  svg.onpointermove = svg.onpointerdown = e => {
+    const box = svg.getBoundingClientRect();
+    const t = Math.max(0, Math.min(total, ((e.clientX - box.left) / box.width * 700 - L) / (R - L) * total));
+    const q = pts.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a);
+    const g = $('cross'), [line, c1, c2] = g.children;
+    g.setAttribute('visibility', 'visible');
+    line.setAttribute('x1', x(q.t)); line.setAttribute('x2', x(q.t));
+    c1.setAttribute('cx', x(q.t)); c1.setAttribute('cy', y(q.bike));
+    c2.setAttribute('cx', x(q.t)); c2.setAttribute('cy', y(q.blu));
+    $('tip').textContent = `${clock(start + Math.round(q.t * 60))} · eBike ${pct(q.bike)} · Bluetti ${pct(q.blu)}`;
+  };
+
+  const step = total > 3 ? .5 : .25, picks = [];
+  for (let t = 0; t < total; t += step) picks.push(pts.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
+  picks.push(pts[pts.length - 1]);
+  $('timeTable').innerHTML = picks.map(q => `<tr><td>${clock(start + Math.round(q.t * 60))}</td><td>${pct(q.bike)}</td><td>${pct(q.blu)}</td></tr>`).join('');
+}
+
+/* ---------- pestaña Bluetti ----------
+   CA rápida: 1.440 W de entrada, ~85 % llega a la batería; baja desde 80 %. */
+function calcAc(){
+  const a = num($('acStart').value), b = num($('acEnd').value);
+  const start = parseClock($('acTStart').value);
+  $('acTEnd').textContent = '–'; $('acDay').textContent = '';
+  const okA = mark('acStart', a >= 0 && a <= 100), okB = mark('acEnd', b >= 0 && b <= 100 && !(okA && b <= a));
+  if (!okA || !okB){
+    message('acMsg', ['Ingresa porcentajes entre 0 y 100, con la carga final mayor que la inicial.']);
+    $('acTime').textContent = '–'; gauge('ac', 0, 0); return;
+  }
+  const okT = mark('acTStart', !isNaN(start));
+  message('acMsg', okT ? [] : ['Ingresa la hora de inicio como HH:MM (24 h).']);
+  const cap = num($('bluWh').value) > 0 ? num($('bluWh').value) : 1152;
+  let soc = a, h = 0;
+  while (soc < b - 1e-9){
+    const w = 1440 * .85 * taper(soc, 80, .35);
+    const step = Math.min(1 / 3600, (b - soc) / 100 * cap / w);
+    soc += w * step / cap * 100; h += step;
+  }
+  const mins = Math.round(h * 60);
+  $('acTime').textContent = hhmm(mins);
+  if (okT){ $('acTEnd').textContent = clock(start + mins); $('acDay').textContent = start + mins >= 1440 ? 'día siguiente' : ''; }
+  gauge('ac', a, b);
+}
+
+/* ---------- eventos y memoria local ---------- */
+const INPUTS = [...document.querySelectorAll('input')];
+const DEFAULTS = Object.fromEntries(INPUTS.map(i => [i.id, i.value]));
+const KEY = 'calc-ebike-v1';
+function setNow(id = 'tStart'){ const d = new Date(); $(id).value = clock(d.getHours() * 60 + d.getMinutes()); }
+function update(){
+  calcBike(); calcAc();
+  try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(INPUTS.map(i => [i.id, i.value])))); } catch {}
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  INPUTS.forEach(i => { if (typeof saved[i.id] === 'string') i.value = saved[i.id]; });
+} catch {}
+if (!$('tStart').value) setNow();
+if (!$('acTStart').value) setNow('acTStart');
+INPUTS.forEach(i => i.addEventListener('input', update));
+['bikeNow','bikeGoal','bluStart','bluEnd','acStart','acEnd'].forEach(id => $(id).addEventListener('blur', () => {
+  const v = num($(id).value);
+  if (!isNaN(v)){ $(id).value = v.toFixed(2); update(); }
+}));
+$('now').onclick = () => { setNow(); update(); };
+$('acNow').onclick = () => { setNow('acTStart'); update(); };
+$('reset').onclick = () => { ADV.forEach(id => $(id).value = DEFAULTS[id]); update(); };
+
+function showTab(name){
+  for (const n of ['bike','blu']){
+    $('panel-' + n).hidden = n !== name;
+    $('tab-' + n).setAttribute('aria-selected', n === name);
+  }
+}
+$('tab-bike').onclick = () => showTab('bike');
+$('tab-blu').onclick = () => showTab('blu');
+update();
+</script>
+</body>
+</html>
