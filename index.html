@@ -145,7 +145,7 @@ svg text{fill:var(--muted);font-size:12px}
       <label>Potencia al llegar a 100 % (%)<input class="adv" id="tail" inputmode="decimal" value="35"><small>% de la potencia máxima</small></label>
       <label>Eficiencia cargador eBike (%)<input class="adv" id="effChg" inputmode="decimal" value="88"><small>Estimada</small></label>
       <label>Eficiencia batería eBike (%)<input class="adv" id="effBat" inputmode="decimal" value="95"><small>Estimada</small></label>
-      <label>Eficiencia real de descarga Bluetti (%)<input class="adv" id="effBlu" inputmode="decimal" value="72.7"><small>Calibrada con 2 cargas reales</small></label>
+      <label>Eficiencia real de descarga Bluetti (%)<input class="adv" id="effBlu" inputmode="decimal" value="79.1"><small>Calibrada: Bluetti 53→10 % (eBike 18→62 %)</small></label>
       <label>Autoconsumo Bluetti (W)<input class="adv" id="idle" inputmode="decimal" value="15"><small>Manual AC180</small></label>
     </div>
     <button type="button" class="link" id="reset">Restaurar valores originales</button>
@@ -372,7 +372,7 @@ function calcAc(){
 /* ---------- eventos y memoria local ---------- */
 const INPUTS = [...document.querySelectorAll('input')];
 const DEFAULTS = Object.fromEntries(INPUTS.map(i => [i.id, i.value]));
-const KEY = 'calc-ebike-v2';
+const KEY = 'calc-ebike-v3';
 function setNow(id = 'tStart'){ const d = new Date(); $(id).value = clock(d.getHours() * 60 + d.getMinutes()); }
 function update(){
   calcBike(); calcAc();
