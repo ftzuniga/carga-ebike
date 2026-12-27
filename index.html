@@ -140,12 +140,12 @@ svg text{fill:var(--muted);font-size:12px}
       <label>Capacidad batería eBike (Wh)<input class="adv" id="bikeWh" inputmode="decimal" value="700"></label>
       <label>Capacidad Bluetti (Wh)<input class="adv" id="bluWh" inputmode="decimal" value="1152"></label>
       <label>Corriente del cargador (A)<input class="adv" id="amps" inputmode="decimal" value="4"><small>Cargador Specialized 42 V / 4 A</small></label>
-      <label>Voltaje medio de carga (V)<input class="adv" id="volts" inputmode="decimal" value="39"><small>El voltaje sube hasta 42 V</small></label>
+      <label>Voltaje medio de carga (V)<input class="adv" id="volts" inputmode="decimal" value="41.6"><small>Calibrado: eBike 18→62 % en 01:57</small></label>
       <label>Inicio de carga lenta (%)<input class="adv" id="knee" inputmode="decimal" value="85"><small>Desde aquí la potencia baja</small></label>
       <label>Potencia al llegar a 100 % (%)<input class="adv" id="tail" inputmode="decimal" value="35"><small>% de la potencia máxima</small></label>
       <label>Eficiencia cargador eBike (%)<input class="adv" id="effChg" inputmode="decimal" value="88"><small>Estimada</small></label>
       <label>Eficiencia batería eBike (%)<input class="adv" id="effBat" inputmode="decimal" value="95"><small>Estimada</small></label>
-      <label>Eficiencia real de descarga Bluetti (%)<input class="adv" id="effBlu" inputmode="decimal" value="68.9"><small>Medida: eBike 20→80 %, Bluetti 100→33 %</small></label>
+      <label>Eficiencia real de descarga Bluetti (%)<input class="adv" id="effBlu" inputmode="decimal" value="72.7"><small>Calibrada con 2 cargas reales</small></label>
       <label>Autoconsumo Bluetti (W)<input class="adv" id="idle" inputmode="decimal" value="15"><small>Manual AC180</small></label>
     </div>
     <button type="button" class="link" id="reset">Restaurar valores originales</button>
@@ -372,7 +372,7 @@ function calcAc(){
 /* ---------- eventos y memoria local ---------- */
 const INPUTS = [...document.querySelectorAll('input')];
 const DEFAULTS = Object.fromEntries(INPUTS.map(i => [i.id, i.value]));
-const KEY = 'calc-ebike-v1';
+const KEY = 'calc-ebike-v2';
 function setNow(id = 'tStart'){ const d = new Date(); $(id).value = clock(d.getHours() * 60 + d.getMinutes()); }
 function update(){
   calcBike(); calcAc();
